@@ -225,7 +225,8 @@
       ...data.spells.map(spell => ({ ...spell, type: "Magia" })),
     ].map(record => {
       const nameKey = normalize(record.name);
-      return { ...record, nameKey, keywords: searchTerms(nameKey) };
+      const keywords = searchTerms(nameKey);
+      return { ...record, nameKey, keywords, shortName: keywords.join(" ") };
     });
     const query = at("busca-nome");
     const type = at("busca-tipo");
@@ -238,6 +239,7 @@
     function showMatches() {
       const text = normalize(query.value);
       const terms = searchTerms(text);
+      const shortName = terms.join(" ");
       if (!terms.length) {
         results.replaceChildren();
         status.textContent = "Digite parte do nome de um item, criatura ou magia.";
@@ -247,9 +249,9 @@
       const matches = [];
       for (const record of lookup) {
         if (type.value && record.type !== type.value) continue;
-        const idMatches = String(record.id) === text;
+        const idMatches = record.id != null && String(record.id) === text;
         if (!idMatches && !terms.every(term => record.nameKey.includes(term))) continue;
-        const sameName = record.nameKey === text || record.keywords.join(" ") === terms.join(" ");
+        const sameName = record.nameKey === text || record.shortName === shortName;
         const allPrefixes = terms.every(term => record.keywords.some(word => word.startsWith(term)));
         const rank = idMatches || sameName ? 0 : record.nameKey.startsWith(text) ? 1 : allPrefixes ? 2 : 3;
         matches.push({ record, rank });
@@ -317,10 +319,11 @@
     function refresh(preserve) {
       const text = normalize(search.value);
       const terms = searchTerms(text);
+      const shortName = terms.join(" ");
       const matches = indexed.filter((entry) => terms.every(term => entry.query.includes(term)) &&
         (!category || !category.value || entry.record.category === category.value));
       choices.replaceChildren(...matches.map((entry) => new Option(entry.label, entry.value)));
-      const exact = text && matches.find(entry => String(entry.record.id) === text || entry.nameKey === terms.join(" "));
+      const exact = text && matches.find(entry => String(entry.record.id) === text || entry.nameKey === shortName);
       if (exact) choices.value = exact.value;
       else if (matches.some((entry) => entry.value === preserve)) choices.value = preserve;
       choices.disabled = matches.length === 0;
